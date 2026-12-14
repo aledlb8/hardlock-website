@@ -18,33 +18,43 @@ function Frame({ children, caption, label }: { children: ReactNode; caption: Rea
 const ui = { fontFamily: "var(--font-geist-sans), system-ui, sans-serif" } as const;
 
 function Theater() {
-  // 1 unit = 1 km. Map spans -64..64 in both axes; SVG y grows down, so north (+z) is up.
+  // 1 unit = 1 km. Map spans -64..64 in both axes. North (+z) is up and east is right:
+  // the game's +x runs west, so it is drawn to the left.
   const s = (km: number) => km * 3; // scale
   const cx = 200;
   const cy = 200;
-  const X = (km: number) => cx + s(km);
+  const X = (km: number) => cx - s(km);
   const Y = (km: number) => cy - s(km);
+  const line = (points: number[][]) => points.map(([x, z]) => `${X(x).toFixed(1)},${Y(z).toFixed(1)}`).join(" ");
   const coast: string[] = [];
   for (let i = 0; i <= 72; i++) {
     const a = (i / 72) * Math.PI * 2;
-    const r = 56 + 2.2 * Math.sin(a * 5) + 1.4 * Math.sin(a * 11 + 1);
-    coast.push(`${X(r * Math.cos(a)).toFixed(1)},${Y(r * Math.sin(a)).toFixed(1)}`);
+    const r = 57 + 2.2 * Math.sin(a * 5) + 1.4 * Math.sin(a * 11 + 1);
+    coast.push(`${(cx + s(r * Math.cos(a))).toFixed(1)},${(cy - s(r * Math.sin(a))).toFixed(1)}`);
   }
+  const water = "var(--radar)";
+  const rock = "color-mix(in oklab, var(--ink-faint) 38%, transparent)";
   return (
     <svg viewBox="0 0 400 400" className="mx-auto block h-auto w-full max-w-[460px]" style={ui}>
-      <rect x={X(-64)} y={Y(64)} width={s(128)} height={s(128)} fill="color-mix(in oklab, var(--radar) 10%, transparent)" stroke="var(--rule)" />
+      <rect x={cx - s(64)} y={Y(64)} width={s(128)} height={s(128)} fill="color-mix(in oklab, var(--radar) 10%, transparent)" stroke="var(--rule)" />
       <polygon points={coast.join(" ")} fill="var(--paper-sunk)" stroke="var(--ink-faint)" strokeWidth="0.8" />
-      {/* Mountain band centred 24 km north, ~9.5 km wide, with two passes. */}
+      {/* The first range, 6 to 18 km north, with its two passes; the Darran Mountains, 26 to 33 km north. */}
       {[
-        [-56, -16.5],
-        [-11.5, 7.75],
-        [10.25, 56],
+        [56, 12.5],
+        [5.5, -0.5],
+        [-4.5, -56],
       ].map(([a, b]) => (
-        <rect key={a} x={X(a)} y={Y(24 + 7)} width={s(b - a)} height={s(14)} rx="6" fill="color-mix(in oklab, var(--ink-faint) 38%, transparent)" />
+        <rect key={a} x={X(a)} y={Y(18)} width={s(a - b)} height={s(12)} rx="6" fill={rock} />
       ))}
-      <text x={X(30)} y={Y(24) + 4} fontSize="10" fill="var(--ink-muted)" textAnchor="middle">mountain range</text>
-      <text x={X(-14)} y={Y(33)} fontSize="9" fill="var(--ink-muted)" textAnchor="middle">pass</text>
-      <text x={X(9)} y={Y(33)} fontSize="9" fill="var(--ink-muted)" textAnchor="middle">pass</text>
+      <rect x={X(40)} y={Y(33)} width={s(80)} height={s(7)} rx="6" fill={rock} />
+      <text x={X(-30)} y={Y(29.5) + 3} fontSize="9.5" fill="var(--ink-muted)" textAnchor="middle">Darran Mountains</text>
+      <text x={X(-30)} y={Y(22) + 3} fontSize="9" fill="var(--ink-muted)" textAnchor="middle">Hollyford valley</text>
+      <text x={X(9)} y={Y(19.5)} fontSize="9" fill="var(--ink-muted)" textAnchor="middle">west pass</text>
+      <text x={X(-10)} y={Y(19.5)} fontSize="9" fill="var(--ink-muted)" textAnchor="middle">east pass</text>
+      {/* Lake Wakatipu behind the base, and Milford Sound running out to the sea. */}
+      <polyline points={line([[3, -1.5], [14, -9], [25, -17], [22, -25], [15, -31], [21, -37], [40, -47]])} fill="none" stroke={water} strokeWidth={s(2)} strokeLinecap="round" strokeLinejoin="round" opacity="0.5" />
+      <text x={X(28)} y={Y(-17) + 3} fontSize="9" fill="var(--ink-muted)" textAnchor="end">Lake Wakatipu</text>
+      <polyline points={line([[0, 41], [-3, 47], [-6, 55]])} fill="none" stroke={water} strokeWidth={s(1.4)} strokeLinecap="round" opacity="0.5" />
       {/* Range rings every 10 km, as on the briefing map. */}
       {[10, 20, 30, 40, 50].map((r) => (
         <circle key={r} cx={X(0)} cy={Y(0)} r={s(r)} fill="none" stroke="var(--rule)" strokeWidth="0.8" />
@@ -53,20 +63,18 @@ function Theater() {
         <text key={r} x={X(0) + 3} y={Y(-r) - 3} fontSize="8.5" fill="var(--ink-faint)">{r} km</text>
       ))}
       {/* Arena square the enemy keeps to: 60 km half-width. */}
-      <rect x={X(-60)} y={Y(60)} width={s(120)} height={s(120)} fill="none" stroke="var(--threat)" strokeWidth="1" strokeDasharray="5 4" opacity="0.8" />
-      <text x={X(-58)} y={Y(-57)} fontSize="9" fill="var(--threat)">arena edge, 60 km</text>
-      {/* Lake beside the launch site. */}
-      <ellipse cx={X(2.3)} cy={Y(-2.1)} rx={s(1.5)} ry={s(0.85)} fill="var(--radar)" opacity="0.5" />
+      <rect x={cx - s(60)} y={Y(60)} width={s(120)} height={s(120)} fill="none" stroke="var(--threat)" strokeWidth="1" strokeDasharray="5 4" opacity="0.8" />
+      <text x={cx - s(58)} y={Y(-57)} fontSize="9" fill="var(--threat)">arena edge, 60 km</text>
       {/* Bases and patrol station. */}
-      <line x1={X(0)} y1={Y(0)} x2={X(0)} y2={Y(48)} stroke="var(--ink-faint)" strokeDasharray="3 3" />
+      <line x1={X(0)} y1={Y(0)} x2={X(0)} y2={Y(40)} stroke="var(--ink-faint)" strokeDasharray="3 3" />
       <circle cx={X(0)} cy={Y(0)} r="4.5" fill="var(--friendly)" />
       <text x={X(0) + 8} y={Y(0) + 4} fontSize="10.5" fontWeight="600" fill="var(--ink)">your base</text>
-      <rect x={X(0) - 4.5} y={Y(48) - 4.5} width="9" height="9" transform={`rotate(45 ${X(0)} ${Y(48)})`} fill="var(--threat)" />
-      <text x={X(0) + 9} y={Y(48) + 4} fontSize="10.5" fontWeight="600" fill="var(--ink)">their base, ~48 km</text>
-      <circle cx={X(0)} cy={Y(36)} r={s(9)} fill="none" stroke="var(--threat)" strokeWidth="0.9" opacity="0.7" />
-      <text x={X(0) + s(9) + 4} y={Y(36) + 3} fontSize="9" fill="var(--threat)">patrol orbit</text>
-      <text x={X(60)} y={Y(61.5)} fontSize="11" fontWeight="700" fill="var(--ink-muted)" textAnchor="end">N ↑</text>
-      <text x={X(-62)} y={Y(61.5)} fontSize="9" fill="var(--ink-faint)">sea</text>
+      <rect x={X(0) - 4.5} y={Y(40) - 4.5} width="9" height="9" transform={`rotate(45 ${X(0)} ${Y(40)})`} fill="var(--threat)" />
+      <text x={X(0) + 9} y={Y(40) - 6} fontSize="10.5" fontWeight="600" fill="var(--ink)">Milford Sound, 40 km</text>
+      <circle cx={X(0)} cy={Y(28)} r={s(9)} fill="none" stroke="var(--threat)" strokeWidth="0.9" opacity="0.7" />
+      <text x={X(0) + s(9) + 4} y={Y(28) + 3} fontSize="9" fill="var(--threat)">patrol orbit</text>
+      <text x={cx + s(60)} y={Y(61.5)} fontSize="11" fontWeight="700" fill="var(--ink-muted)" textAnchor="end">N ↑</text>
+      <text x={cx - s(62)} y={Y(61.5)} fontSize="9" fill="var(--ink-faint)">sea</text>
     </svg>
   );
 }
@@ -195,7 +203,7 @@ const registry: Record<string, { label: string; caption: ReactNode; render: () =
   theater: {
     label: "Schematic map of the theater",
     caption:
-      "The default mountain theater, north up, distances to scale. Range rings every 10 km as on the briefing map. Which pass sits on which side is illustrative.",
+      "The theater, the game's north up, distances to scale. Range rings every 10 km as on the briefing map. The ranges and the lake are drawn as simple shapes.",
     render: Theater,
   },
   "cold-launch": {
